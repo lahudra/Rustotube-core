@@ -1,0 +1,21 @@
+body{margin:0;padding:0;background:#f5f5ee;color:#16140f;font:16px Arial}
+a{color:#16140f;text-decoration:none}
+.nav{display:flex;max-width:920px;margin:12px auto;justify-content:space-between;align-items:center;font-size:15px;text-align:center}
+.navlink{padding:10px 12px}
+.logo{width:42px;background:#ff6500;font:30px Arial;padding:2px 0;text-align:center}
+.logo a,.apply a{color:white}
+.apply{background:black;font:italic 17px Georgia,serif;border-radius:22px;padding:9px 22px}
+.opening{padding:22vh 14px 0;min-height:75vh;text-align:center;font-family:Georgia,serif}
+.lead{font:80px Georgia,serif;line-height:1.13}
+.note{font:17px Arial}
+.quote,.credit{font:italic 19px Georgia,serif;line-height:1.52;max-width:422px;margin:42px auto 0;text-align:left}
+.credit{text-align:right;margin:8px auto 0;font-size:17px}
+.arrow{font:24px Arial;text-align:center;padding:2vh 0 6vh}
+#companies{max-width:1640px;margin:0 auto;padding:0 5%}
+.pair{display:grid;grid-template-columns:38% 24% 38%;padding:11vh 0 13vh;text-align:center;min-height:93vh}
+.label{font:italic 20px Georgia,serif;margin-bottom:10px}
+.caption{font:14px Arial;color:#484842;padding:10px 5px;line-height:1.4}
+.story{max-width:990px;margin:0 auto;font:19px Georgia,serif;line-height:1.5;padding:36px 18px}
+.story p,.story blockquote{margin:18px 0}.story a{text-decoration:underline}.story h2{margin:42px 0 22px;font:46px Georgia,serif}
+@media(max-width:1100px){.lead{font-size:60px}.opening{padding-top:16vh}.nav{padding:0 14px}.pair{min-height:78vh}}
+@media(max-width:800px){.lead{font-size:42px}.nav{font-size:13px}.navlink{padding:9px 2px}.quote,.credit{font-size:16px}.pair{min-height:62vh}.caption{font-size:12px}}
