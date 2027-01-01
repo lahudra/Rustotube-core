@@ -134,6 +134,8 @@ pub struct Attrs<'a> {
     pub role: &'a str,
     pub title: &'a str,
     pub aria_label: &'a str,
+    pub aria_labelledby: &'a str,
+    pub aria_hidden: &'a str,
     pub label: &'a str,
     pub data: &'a str,
     pub tabindex: &'a str,
@@ -185,7 +187,7 @@ pub fn attrs(mut src: &str) -> Attrs<'_> {
         {
             *slot = Some((key, value))
         }
-        if key.len() <= 13 {
+        if key.len() <= 15 {
             match key.to_ascii_lowercase().as_str() {
                 "id" if value.len() <= 256 => a.id = value,
                 "name" if value.len() <= 256 => {
@@ -253,6 +255,8 @@ pub fn attrs(mut src: &str) -> Attrs<'_> {
                 "role" => a.role = value,
                 "title" => a.title = value,
                 "aria-label" => a.aria_label = value,
+                "aria-labelledby" => a.aria_labelledby = value,
+                "aria-hidden" => a.aria_hidden = value,
                 "label" => a.label = value,
                 "data" => a.data = value,
                 "tabindex" => a.tabindex = value,
@@ -327,4 +331,12 @@ pub fn decode(mut src: &str) -> Cow<'_, str> {
     }
     out.push_str(src);
     Cow::Owned(out)
+}
+
+#[test]
+fn accessibility_references_stay_distinct_from_literal_labels() {
+    let a = attrs("aria-label='City' ARIA-LABELLEDBY='one two' aria-hidden=true");
+    assert_eq!(a.aria_label, "City");
+    assert_eq!(a.aria_labelledby, "one two");
+    assert_eq!(a.aria_hidden, "true");
 }
