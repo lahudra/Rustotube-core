@@ -1,4 +1,5 @@
 //! Lightweight, read-only view of the public HTML response. Never evaluate player code.
+pub mod comments;
 use super::{
     BOLD, Document, Font, Item, Picture, Style,
     html::{Token, Tokens, decode},
@@ -18,6 +19,20 @@ pub const TOPICS: [&str; 6] = [
     "Наука",
 ];
 
+pub fn topics(en: bool) -> [&'static str; 6] {
+    if en {
+        [
+            "Gaming",
+            "Sports",
+            "Technology",
+            "Travel",
+            "News",
+            "Science",
+        ]
+    } else {
+        TOPICS
+    }
+}
 pub fn search(query: &str) -> String {
     let mut url = Url::parse("https://www.youtube.com/results").unwrap();
     url.query_pairs_mut().append_pair("search_query", query);
@@ -159,6 +174,7 @@ fn cards(source: &str) -> Vec<(String, Picture)> {
     out
 }
 fn watch(d: &mut Document, source: &str, id: &str) {
+    let en = d.youtube_en;
     let details = source
         .split_once("\"videoDetails\"")
         .and_then(|(_, s)| object(s))
@@ -175,7 +191,7 @@ fn watch(d: &mut Document, source: &str, id: &str) {
                 _ => None,
             })
         })
-        .unwrap_or_else(|| "Видео".into());
+        .unwrap_or_else(|| (if en { "Video" } else { "Видео" }).into());
     d.title = format!("{title} · YouTube");
     let allowed = source
         .split_once("\"playabilityStatus\"")
@@ -220,7 +236,11 @@ fn watch(d: &mut Document, source: &str, id: &str) {
     if !allowed {
         label(
             d,
-            "Видео недоступно без входа или проверки YouTube.",
+            if en {
+                "Sign in or complete verification on YouTube to watch this video."
+            } else {
+                "Видео недоступно без входа или проверки YouTube."
+            },
             16,
             false,
             0xffab9d,
@@ -240,7 +260,9 @@ fn watch(d: &mut Document, source: &str, id: &str) {
             .as_str()
             .and_then(|v| v.parse::<u64>().ok())
             .map(|n| {
-                if n >= 1000000 {
+                if en {
+                    format!("   ·   {n} views")
+                } else if n >= 1000000 {
                     format!("   ·   {:.1} млн просмотров", n as f64 / 1e6)
                 } else {
                     format!("   ·   {n} просмотров")
@@ -275,6 +297,7 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
         return None;
     }
     let path = url.path();
+    let en = url.query_pairs().any(|(k, v)| k == "hl" && v == "en");
     let id = if path == "/watch" {
         url.query_pairs()
             .find(|(k, _)| k == "v")
@@ -302,6 +325,7 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
     } else {
         format!("{query} · YouTube")
     };
+    d.youtube_en = en;
     d.background = BG;
     d.video_search = Some(query);
     d.links.push(String::new());
@@ -326,9 +350,17 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
         label(
             &mut d,
             if status == "429" {
-                "Слишком много запросов. Повторите попытку позже."
+                if en {
+                    "Too many requests. Try again later."
+                } else {
+                    "Слишком много запросов. Повторите попытку позже."
+                }
             } else {
-                "Сервис не вернул страницу. Попробуйте позже."
+                if en {
+                    "Page unavailable. Try again later."
+                } else {
+                    "Сервис не вернул страницу. Попробуйте позже."
+                }
             },
             16,
             false,
@@ -339,6 +371,10 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
     }
     if let Some(id) = &id {
         watch(&mut d, source, id);
+        if d.links.len() == 1 {
+            d.links.push(String::new());
+        } // reserve video action 2 for playable posters only
+        comments::mount(&mut d, source, id, en);
     }
     let items = cards(source);
     if items.is_empty()
@@ -347,10 +383,25 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
             "/feed/playlists" | "/feed/subscriptions" | "/feed/you" | "/playlist"
         )
     {
-        label(&mut d, "Гостевой режим", 22, true, INK, 10);
         label(
             &mut d,
-            "Библиотека аккаунта недоступна. Подписки и сохранённые видео в панели слева хранятся только до закрытия окна.",
+            if en {
+                "Guest mode"
+            } else {
+                "Гостевой режим"
+            },
+            22,
+            true,
+            INK,
+            10,
+        );
+        label(
+            &mut d,
+            if en {
+                "Guest subscriptions and saved videos are kept until you close the window."
+            } else {
+                "Библиотека аккаунта недоступна. Подписки и сохранённые видео в панели слева хранятся только до закрытия окна."
+            },
             16,
             false,
             0xbbbbbb,
@@ -359,7 +410,7 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
         return Some(d);
     }
     if path == "/" {
-        for (i, topic) in TOPICS.iter().enumerate() {
+        for (i, topic) in topics(en).iter().enumerate() {
             d.links.push(search(topic));
             d.items.push(Item::Topic {
                 pos: d.text.len() as u32,
@@ -378,9 +429,13 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
             label(
                 &mut d,
                 if path == "/results" {
-                    "Результаты поиска"
+                    if en {
+                        "Search results"
+                    } else {
+                        "Результаты поиска"
+                    }
                 } else {
-                    "Видео"
+                    if en { "Videos" } else { "Видео" }
                 },
                 21,
                 true,
@@ -400,7 +455,11 @@ pub fn page(url: &Url, source: &str, status: &str) -> Option<Document> {
     } else if id.is_none() && path != "/" {
         label(
             &mut d,
-            "Нет доступных результатов. Попробуйте другой запрос.",
+            if en {
+                "No results. Try another search."
+            } else {
+                "Нет доступных результатов. Попробуйте другой запрос."
+            },
             18,
             false,
             0xbbbbbb,

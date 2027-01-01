@@ -1,6 +1,6 @@
 # Rustotube Core
 
-A standalone Rust library extracted from [Rustotube](https://github.com/lahudra/Rustotube) 0.13.0. It turns HTML and a subset of CSS into a structured document and positioned fragments. It does not start a browser, make network requests, run JavaScript or load a system web engine.
+A standalone Rust library extracted from [Rustotube](https://github.com/lahudra/Rustotube) 0.15.2. It turns HTML and a subset of CSS into a structured document and positioned fragments. It does not start a browser, make network requests, run JavaScript or load a system web engine.
 
 ```rust
 use rustotube_core::{Document, Font, layout::Metrics};
@@ -24,6 +24,7 @@ assert!(String::from_utf16_lossy(&doc.text).contains("Rust"));
 
 - HTML tokenization, CSS cascade, text wrapping, links, form metadata and image placeholders.
 - Partial block, flex, grid and positioned layout; viewport queries, caret mapping and hit testing. `Document::web` accepts host-supplied styles. `svg::draw` supports a restricted static SVG subset.
+- Public YouTube pages support Russian and English labels. `Document::discussion` holds an optional read cursor. The host decides when to request a batch, then passes the bounded response to `youtube::comments::parse` and `append` before laying out the updated document. The library never fetches or posts comments.
 - Public page adapters are included. The WinHTTP transport, native UI, QuickJS workers, uBlock lists, media decoder, profiles and MCP server belong to the desktop project. The standalone frame parser uses ordinary HTML parsing without desktop filtering; the internal button prefix is a local constant.
 - This is an independent source snapshot, not a standards-complete engine or security boundary. Bound input sizes, validate links before use, and treat output as untrusted. The crate forbids unsafe Rust in its own code, not in dependencies.
 
