@@ -110,6 +110,41 @@ fn thumbnail(o: &Value, id: &str) -> String {
         .map_or_else(|| format!("{prefix}hqdefault.jpg"), |(_, s)| s.to_owned())
 }
 fn record(o: &Value) -> Option<(String, Picture)> {
+    // A reel must keep its feed destination. Never copy navigation URLs or
+    // untrusted thumbnail hosts from the page into a privileged profile.
+    let reel = &o["onTap"]["innertubeCommand"]["reelWatchEndpoint"];
+    let legacy = &o["navigationEndpoint"]["reelWatchEndpoint"];
+    if let Some(id) = reel["videoId"]
+        .as_str()
+        .or_else(|| legacy["videoId"].as_str())
+    {
+        if !valid(id) {
+            return None;
+        }
+        let title = [
+            &o["overlayMetadata"]["primaryText"],
+            &o["headline"],
+            &o["title"],
+        ]
+        .into_iter()
+        .map(text)
+        .find(|s| !s.is_empty())?;
+        return Some((
+            format!("/shorts/{id}"),
+            Picture {
+                key: 0,
+                src: thumbnail(o, id),
+                width: 640,
+                height: 360,
+                alt: title,
+                encoded: None,
+                card: Some(Card {
+                    byline: text(&o["overlayMetadata"]["secondRow"]),
+                    duration: "Shorts".into(),
+                }),
+            },
+        ));
+    }
     let (id, title, byline, duration) = if let Some(id) = o["videoId"].as_str() {
         (
             id,
@@ -157,6 +192,8 @@ fn cards(source: &str) -> Vec<(String, Picture)> {
                 .or_else(|| tail.strip_prefix("\"gridVideoRenderer\""))
                 .or_else(|| tail.strip_prefix("\"compactVideoRenderer\""))
                 .or_else(|| tail.strip_prefix("\"playlistPanelVideoRenderer\""))
+                .or_else(|| tail.strip_prefix("\"shortsLockupViewModel\""))
+                .or_else(|| tail.strip_prefix("\"reelItemRenderer\""))
                 .or_else(|| tail.strip_prefix("\"lockupViewModel\""))
             {
                 attempts += 1;
@@ -488,6 +525,15 @@ mod tests {
         let v = serde_json::json!({"thumbnail":{"thumbnails":[{"width":1280,"url":"https://bad.test/a.jpg"},{"width":720,"url":"https://i.ytimg.com/vi/abc12345678/hq720.jpg?s=1"}]}});
         assert!(thumbnail(&v, id).ends_with("hq720.jpg?s=1"));
         assert!(thumbnail(&v, "123456789ab").ends_with("/123456789ab/hqdefault.jpg"));
+    }
+    #[test]
+    fn short_cards_keep_their_vertical_feed() {
+        let html = r#"<script>var ytInitialData=[{"shortsLockupViewModel":{"onTap":{"innertubeCommand":{"reelWatchEndpoint":{"videoId":"1234567890a"}}},"overlayMetadata":{"primaryText":{"content":"One"}}}},{"reelItemRenderer":{"navigationEndpoint":{"reelWatchEndpoint":{"videoId":"1234567890b"}},"headline":{"simpleText":"Two"}}},{"reelItemRenderer":{"navigationEndpoint":{"reelWatchEndpoint":{"videoId":"../invalid"}},"headline":{"simpleText":"Bad"}}}];</script>"#;
+        let items = cards(html);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].0, "/shorts/1234567890a");
+        assert_eq!(items[1].0, "/shorts/1234567890b");
+        assert_eq!(items[0].1.alt, "One");
     }
     #[test]
     fn cards_not_scripts() {

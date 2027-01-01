@@ -99,6 +99,8 @@ pub enum Check {
 pub struct Document {
     pub check: Option<Check>,
     pub widget: Option<String>,
+    /// No renderable body before the engine inserted its empty-page notice.
+    pub empty_body: bool,
     pub title: String,
     pub text: Vec<u16>,
     pub items: Vec<Item>,
@@ -143,6 +145,7 @@ impl Document {
             title: String::new(),
             check: None,
             widget: None,
+            empty_body: false,
             text: Vec::new(),
             items: Vec::new(),
             links: Vec::new(),
@@ -845,6 +848,7 @@ impl Document {
             d.blocks[0].next = d.blocks.len()
         }
         if d.text.is_empty() && d.pictures.is_empty() && d.form.is_none() {
+            d.empty_body = true;
             d.span(
                 "Нет доступного текста. Возможно, сайту нужны дополнительные веб-API.",
                 Style::default(),
